@@ -1,0 +1,6 @@
+# 本地运行日志 / 临时文件
+server.log
+nohup.out
+
+# 测试文件
+test*/

@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1e8449">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>雅思精听工具</title>
+<style>
+  :root{
+    --bg:#f7f4ee; --card:#fff; --ink:#2b2b2b; --muted:#8a8579;
+    --accent:#1e8449; --accent2:#2980b9; --line:#e5e0d5; --soft:#fdfcf8;
+    --warn:#c0392b; --hlbg:#fff3cd;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  /* ============ 顶部 ============ */
+  header{background:var(--accent);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;
+    flex:0 0 auto;box-shadow:0 2px 6px rgba(0,0,0,.12);z-index:30}
+  header h1{font-size:1.05rem;margin:0;font-weight:700}
+  header .sub{font-size:.72rem;opacity:.85;margin-top:1px}
+  .btn-back{background:rgba(255,255,255,.18);border:none;color:#fff;border-radius:8px;
+    padding:6px 12px;font-size:.9rem;cursor:pointer}
+  /* ============ 内容 ============ */
+  main{flex:1 1 auto;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+  #view-library,#view-editor,#view-player{max-width:820px;margin:0 auto;display:none}
+  #view-library.active,#view-editor.active,#view-player.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  h2{font-size:1rem;margin:0 0 10px}
+  .hint{font-size:.78rem;color:var(--muted)}
+  /* 按钮 */
+  .btn{font-family:inherit;font-size:.9rem;border:none;border-radius:8px;padding:9px 16px;cursor:pointer;
+    transition:filter .15s;color:#fff;background:var(--accent)}
+  .btn:active{filter:brightness(.92)}
+  .btn.primary{background:var(--accent)}
+  .btn.secondary{background:var(--accent2)}
+  .btn.ghost{background:#f1ece3;color:#444}
+  .btn.danger{background:#c0392b}
+  .btn.sm{padding:5px 10px;font-size:.8rem}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  /* 素材库 */
+  .lib-item{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
+  .lib-item:last-child{border-bottom:none}
+  .lib-name{flex:1;font-weight:600}
+  .lib-meta{font-size:.75rem;color:var(--muted);margin-top:2px}
+  .dropzone{border:2px dashed #ccc;border-radius:12px;padding:26px 16px;text-align:center;color:var(--muted);
+    background:var(--soft);cursor:pointer;transition:border-color .2s,background .2s}
+  .dropzone.drag{border-color:var(--accent);background:#eafaf1}
+  .dropzone .big{font-size:1.6rem}
+  #multi-files{display:none}
+  /* 对齐 */
+  .pos-list{max-height:46vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .pos-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #f0ece3;font-size:.86rem}
+  .pos-row .idx{color:var(--muted);min-width:2em;text-align:right;font-variant-numeric:tabular-nums}
+  .pos-row .txt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pos-row .tt{color:var(--accent2);font-variant-numeric:tabular-nums;min-width:4.6em;background:#eef4fb;border-radius:4px;padding:1px 6px;text-align:right}
+  .pos-row.locked{opacity:.55}
+  .pos-row.active{background:#eafaf1}
+  .align-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+  /* 播放器 */
+  .player-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .sentence-list{max-height:42vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .sent{padding:10px 12px;border-bottom:1px solid #f0ece3;cursor:pointer}
+  .sent.active{background:#eafaf1;border-left:3px solid var(--accent)}
+  .sent .s-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .sent .s-idx{font-size:.72rem;color:var(--muted)}
+  .sent .s-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .sent .s-en{font-size:.98rem;line-height:1.65}
+  .sent .s-en.hidden{filter:blur(5px);user-select:none}
+  .sent .s-actions{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}
+  .transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .transport .rate{display:flex;align-items:center;gap:4px}
+  .mirror{display:none;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .mirror.show{display:flex}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;
+    padding:8px 16px;border-radius:8px;font-size:.85rem;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none;max-width:86%}
+  .toast.show{opacity:.95}
+  /* 工具栏 */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .seg button{border:none;background:#fff;padding:6px 14px;font-size:.84rem;cursor:pointer;color:#444}
+  .seg button.on{background:var(--accent);color:#fff}
+  select,textarea,input[type=text]{font-family:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
+  textarea{width:100%;resize:vertical}
+  .empty{color:var(--muted);text-align:center;padding:30px 12px}
+  .empty .big{font-size:2rem;margin-bottom:6px}
+  label{font-size:.85rem;color:#444}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn-back" id="btnBack" style="display:none">‹ 返回</button>
+  <div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <h1>雅思精听工具</h1>
+    </div>
+    <div class="sub">导入自己的音频+文本，逐句精听 · 听写 · 跟读 · 记难句</div>
+  </div>
+</header>
+
+<main>
+  <!-- ========== 素材库 ========== -->
+  <div id="view-library" class="active">
+    <div class="card">
+      <h2>我的素材</h2>
+      <div class="dropzone" id="dropzone">
+        <div class="big">＋</div>
+        <div><strong>点击或拖入文件</strong>（支持音频 + 文本）</div>
+        <div class="hint">音频: mp3/m4a/wav/aac/ogg/flac　文本: txt/md/srt/vtt/docx/pdf</div>
+        <div class="hint">当然也可以：先把音频拖进来单独导入，之后再补文本</div>
+      </div>
+      <input type="file" id="multi-files" multiple>
+      <div style="margin-top:10px" class="hint" id="dropHint"></div>
+    </div>
+    <div class="card">
+      <h2>新建 / 编辑素材（用手写文本）</h2>
+      <label>素材名称</label>
+      <input type="text" id="lib-new-name" placeholder="如：剑雅Test2-S4 或 随便一个标题" style="width:100%;margin:4px 0 8px">
+      <label>粘贴文本内容（一段英文，会自动按句拆开）</label>
+      <textarea id="lib-new-text" rows="5" placeholder="Paste your transcript here...&#10;把原文粘进来，点下面的按钮生成句子"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn primary" id="lib-new-paste">生成句子素材</button>
+        <button class="btn secondary" id="lib-import-srt-hint">已有字幕文件？点这里导入 srt/vtt</button>
+      </div>
+      <div class="hint" style="margin-top:8px">说明：也可仅导入音频先听，待文本后再补。全部素材、进度都保存在本机。</div>
+    </div>
+    <div class="card" id="lib-list-card">
+      <h2>素材列表 <span id="lib-count" class="hint"></span></h2>
+      <div id="lib-list"></div>
+    </div>
+  </div>
+
+  <!-- ========== 编辑器/对齐 ========== -->
+  <div id="view-editor">
+    <div class="card">
+      <h2 id="ed-title">对齐句子时间</h2>
+      <div class="hint" style="margin-bottom:8px">播放音频，听到每一句开始时，点「标这一句」。工具会用静音检测吸附到最近停顿。</div>
+      <div class="align-controls">
+        <button class="btn primary" id="ed-mark">● 标当前句（空格）</button>
+        <button class="btn secondary" id="ed-play">播放 / 暂停</button>
+        <button class="btn ghost" id="ed-undo">撤销</button>
+        <button class="btn ghost" id="ed-autofill-help">自动分配</button>
+        <span class="hint" id="ed-progress"></span>
+      </div>
+      <div id="ed-audio-box"></div>
+      <div class="pos-list" id="ed-list"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn primary" id="ed-done">完成对齐 → 开始精听</button>
+        <button class="btn ghost" id="ed-cancel-btn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 播放器 ========== -->
+  <div id="view-player">
+    <div class="card">
+      <div class="player-head">
+        <div style="flex:1">
+          <h2 id="pl-title" style="margin:0">—</h2>
+          <div class="hint" id="pl-meta"></div>
+        </div>
+        <button class="btn ghost sm" id="pl-realign">重新对齐</button>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="tts-seg">
+          <button data-tts="en-GB" class="on">英音</button><button data-tts="en-US">美音</button>
+        </div>
+        <div class="seg" id="mode-seg">
+          <button data-mode="listen" class="on">精听</button><button data-mode="dictate">听写</button><button data-mode="wtags">听单词</button>
+        </div>
+        <select id="pl-rate" title="语速">
+          <option value="0.5">0.5x</option><option value="0.7">0.7x</option>
+          <option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
+        </select>
+      </div>
+      <div class="transport">
+        <button class="btn secondary sm" id="pl-prev">⏮ 上句</button>
+        <button class="btn primary sm" id="pl-play">▶ 播放句子</button>
+        <button class="btn secondary sm" id="pl-next">下句 ⏭</button>
+        <button class="btn ghost sm" id="pl-loop">🔁 循环</button>
+        <button class="btn ghost sm" id="pl-read-sent">🔊 整句</button>
+        <button class="btn ghost sm" id="pl-read-all">🔊 全文</button>
+        <span class="hint" id="pl-state"></span>
+      </div>
+      <div class="mirror" id="pl-mirror">
+        <button class="btn secondary sm" id="pl-rec">● 开始录音跟读</button>
+        <button class="btn ghost sm" id="pl-playback">▶ 播放我的录音</button>
+      </div>
+      <div class="sentence-list" id="pl-list"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn danger sm" id="pl-export-hard">导出难句</button>
+        <button class="btn ghost sm" id="pl-export-all">导出全部文本</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<!-- 在线查词结果浮层 -->
+<div id="popup" style="position:fixed;display:none;z-index:80;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:min(88vw,400px)">
+  <div style="font-weight:700" id="pop-word"></div>
+  <div style="color:var(--accent2);font-size:.85rem" id="pop-phon"></div>
+  <div style="margin-top:6px" id="pop-def"></div>
+  <button class="btn ghost sm" style="margin-top:8px" id="pop-close">关闭</button>
+</div>
+
+<script src="./lib/mammoth/mammoth.browser.min.js"></script>
+<script src="./lib/pdfjs/pdf.min.js"></script>
+<script>
+/* =====================================================================
+   雅思精听工具 —— 单文件应用
+   数据模型：一个素材 = { id, name, audioBlob?, totalDur?, sentences:[{text}], starts:[0, t1, t2...], hard:bool }
+ */
+'use strict';
+const $ = (sel)=>document.querySelector(sel);
+const toast = (msg)=>{ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); };
+
+// ---------- IndexedDB ----------
+const DB_NAME='jting', DB_VER=1;
+let db=null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    if(db) return res(db);
+    const rq=indexedDB.open(DB_NAME,DB_VER);
+    rq.onupgradeneeded=(e)=>{ const d=e.target.result;
+      if(!d.objectStoreNames.contains('materials')) d.createObjectStore('materials',{keyPath:'id'});
+      // 另一种 store: blobs（大音频单独存，避免主 store 过大）
+      if(!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs',{keyPath:'id'});
+    };
+    rq.onsuccess=()=>{ db=rq.result; res(db); };
+    rq.onerror=()=>rej(rq.error);
+  });
+}
+function idb(mode,store,fn){ return new Promise((res,rej)=>{ const tx=db.transaction(store,mode); const s=tx.objectStore(store); const r=fn(s); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); }); }
+function allMaterials(){ return openDB().then(()=>idb('readonly','materials',s=>s.getAll())); }
+function putMaterial(m){ return openDB().then(()=>new Promise((res,rej)=>{ const tx=db.transaction('materials','readwrite'); const s=tx.objectStore('materials'); s.put(m); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); })); }
+function saveAudioBlob(id, blob){ return openDB().then(()=>new Promise((res,rej)=>{ const tx=db.transaction('blobs','readwrite'); tx.objectStore('blobs').put({id,blob}); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); })); }
+function getAudioBlob(id){ return openDB().then(()=>new Promise((res,rej)=>{ const tx=db.transaction('blobs','readonly'); const r=tx.objectStore('blobs').get(id); tx.oncomplete=()=>res(r.result); tx.onerror=()=>rej(tx.error); })); }
+function deleteMaterial(m){ return openDB().then(()=>new Promise((res,rej)=>{ const tx=db.transaction(['materials','blobs'],'readwrite'); tx.objectStore('materials').delete(m.id); tx.objectStore('blobs').delete(m.id); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); })); }
+
+// ---------- 路由 ----------
+let currentView='library';
+let currentMatId=null;   // 编辑/正在播放的素材 id
+let currentAudioEl=null; // 当前页面的 audio 元素
+
+function showView(name){
+  currentView=name;
+  ['view-library','view-editor','view-player'].forEach(v=>{
+    const el=$('#'+v); const isActive=v==='view-'+name;
+    el&&el.classList.toggle('active',isActive);
+  });
+  $('#btnBack').style.display=(name==='library')?'none':'inline-block';
+  window.scrollTo(0,0);
+}
+
+// 全局 audio 单例（便于连续操作）
+function getAudioEl(){
+  if(!currentAudioEl){ currentAudioEl=new Audio(); currentAudioEl.preload='auto'; }
+  return currentAudioEl;
+}
+function clearAudioSrc(){ const a=getAudioEl(); a.pause(); try{a.removeAttribute('src');}catch{} a.load(); }
+
+// ---------- 素材库 ----------
+async function refreshLibrary(){
+  const mats = await allMaterials();
+  $('#lib-count').textContent='（'+mats.length+' 段）';
+  const wrap=$('#lib-list'); wrap.innerHTML='';
+  if(!mats.length){ wrap.innerHTML='<div class="empty"><div class="big">🎧</div>还没有素材。从上面导入或新建开始吧。</div>'; return; }
+  mats.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  mats.forEach(m=>{
+    const hasAudio=!!m.audioState;
+    const item=document.createElement('div'); item.className='lib-item';
+    const sentCount=(m.sentences||[]).length;
+    const aligned=((m.starts||[]).filter(t=>t!=null&&t>=0).length);
+    item.innerHTML=
+      '<div class="lib-name">'+esc(m.name)+'</div>'+
+      '<div style="text-align:right">'+
+        '<div class="lib-meta">'+(hasAudio?'🎵 有音频 ':'⚠ 无音频 ')+sentCount+' 句 · 对齐 '+aligned+'/'+sentCount+'</div>'+
+        '<div style="display:flex;gap:6px;margin-top:6px">'+
+          '<button class="btn sm secondary" data-act="open">打开</button>'+
+          '<button class="btn sm ghost" data-act="edit">对齐</button>'+
+          '<button class="btn sm danger" data-act="del">删</button>'+
+        '</div>'+
+      '</div>';
+    item.querySelector('[data-act=open]').onclick=()=>openMaterial(m.id);
+    item.querySelector('[data-act=edit]').onclick=()=>openAlignment(m.id);
+    item.querySelector('[data-act=del]').onclick=async()=>{ if(confirm('删除该素材？')){ await deleteMaterial(m); refreshLibrary(); } };
+    wrap.appendChild(item);
+  });
+}
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// 句子切分：按 . ! ? 断句（容忍缩写、引号、括号内句号）
+function splitSentences(text){
+  return (text||'').replace(/\s+/g,' ').split(/(?<=[.!?])["')\]]*\s+|(?<=[.!?])["')\]]*$/).filter(Boolean).map(s=>s.trim()).filter(Boolean);
+}
+
+// 新建：从粘贴文本生成素材
+$('#lib-new-paste').onclick=async()=>{
+  const name=($('#lib-new-name').value||'').trim();
+  const text=($('#lib-new-text').value||'').trim();
+  if(!text){ toast('请先粘贴文本'); return; }
+  const sentences=splitSentences(text);
+  if(!sentences.length){ toast('没拆出句子，检查文本'); return; }
+  const id='m'+Date.now();
+  const mat={ id, name:name||('素材 '+new Date().toLocaleDateString()), sentences, starts:new Array(sentences.length).fill(-1), hard:[], createdAt:Date.now(), audioState:null };
+  await putMaterial(mat);
+  $('#lib-new-name').value=''; $('#lib-new-text').value='';
+  toast('已生成 '+sentences.length+' 句素材');
+  refreshLibrary();
+  // 引导去补音频/对齐
+  openMaterial(id);
+  toast('素材已建好，记得给它导入音频并逐句对齐（或导入srt自动对齐）');
+};
+
+// 打开素材（进入播放器）
+async function openMaterial(id){
+  const mats=await allMaterials();
+  const m=mats.find(x=>x.id===id); if(!m) return;
+  currentMatId=id;
+  renderPlayer(m,false);
+  showView('player');
+}
+
+// 进入对齐页
+async function openAlignment(id){
+  const mats=await allMaterials();
+  const m=mats.find(x=>x.id===id); if(!m) return;
+  currentMatId=id;
+  renderAlignment(m);
+  showView('editor');
+}
+
+// ---------- 对齐 ----------
+let alignSentences=[], alignStarts=[], alignAudioUrl=null, alignIdx=0, alignAbort=null;
+async function renderAlignment(m){
+  $('#ed-title').textContent='对齐 · '+m.name;
+  alignSentences=m.sentences||[];
+  alignStarts=(m.starts||[]).slice();
+  alignIdx=0;
+  $('#ed-progress').textContent='';
+  const audioBox=$('#ed-audio-box');
+  // 载入音频
+  clearAudioSrc();
+  if(m.audioState){
+    const rec=await getAudioBlob(m.id);
+    if(rec&&rec.blob){
+      if(alignAudioUrl) URL.revokeObjectURL(alignAudioUrl);
+      alignAudioUrl=URL.createObjectURL(rec.blob);
+      const a=getAudioEl(); a.src=alignAudioUrl; a.playbackRate=1;
+      audioBox.innerHTML='<div class="hint">已载入音频（点击播放/暂停按钮开始对齐）</div>';
+    }
+  } else {
+    audioBox.innerHTML='<div class="hint" style="color:var(--warn)">此素材尚未导入音频。请回到素材库，把音频拖进来给素材绑定。</div>';
+  }
+  renderAlignList();
+}
+
+function renderAlignList(){
+  const list=$('#ed-list'); list.innerHTML='';
+  alignSentences.forEach((s,i)=>{
+    const row=document.createElement('div'); row.className='pos-row'+((alignStarts[i]>=0)?' locked':'');
+    const tt=(alignStarts[i]>=0)?fmtTime(alignStarts[i]):'—';
+    row.innerHTML='<span class="idx">'+(i+1)+'</span><span class="txt">'+esc(s)+'</span><span class="tt">'+tt+'</span>';
+    if(alignStarts[i]>=0) row.classList.add('locked');
+    row.onclick=()=>{ // 播放该句片段（如果已知起点）
+      if(alignStarts[i]>=0){ playSentenceAlign(i); }
+    };
+    list.appendChild(row);
+  });
+  const done=alignStarts.filter(t=>t>=0).length;
+  $('#ed-progress').textContent='已标 '+done+'/'+alignSentences.length;
+}
+
+function playSentenceAlign(i){
+  const a=getAudioEl(); if(!a.src) return;
+  const t0=alignStarts[i];
+  const t1=(i+1<alignStarts.length && alignStarts[i+1]>=0)?alignStarts[i+1]:t0+8;
+  a.currentTime=t0; a.play();
+  clearTimeout(a._stop); 
+  a._stop=setTimeout(()=>{ a.pause(); }, Math.min(12000,(t1-t0)*1000));
+}
+
+function markCurrent(adhereToSilence){
+  if(alignIdx>=alignSentences.length){ toast('全部句子已标完'); return; }
+  const a=getAudioEl(); if(!a.src){ toast('请先给素材导入音频'); return; }
+  let t=a.currentTime;
+  if(adhereToSilence){ t=adhereToSilence(t); } // 吸附回调
+  alignStarts[alignIdx]=Math.max(0,Math.round(t*1000)/1000);
+  alignIdx++;
+  renderAlignList();
+}
+// 静音吸附：基于 WebAudio 预计算的停顿点，吸附到最近的停顿
+let silentEdges=[]; // 停顿起点数组（秒）
+async function precomputeSilence(blob){
+  try{
+    const buf=await blob.arrayBuffer();
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const audioBuf=await ctx.decodeAudioData(buf);
+    const ch=audioBuf.getChannelData(0);
+    const sr=audioBuf.sampleRate;
+    const win=Math.floor(sr*0.04); // 40ms
+    const rms=[]; 
+    for(let i=0;i<ch.length;i+=win){ let s=0; for(let j=0;j<win&&i+j<ch.length;j++)s+=ch[i+j]*ch[i+j]; rms.push(Math.sqrt(s/win)); }
+    const maxR=Math.max(...rms)||1;
+    const thr=maxR*0.08;
+    // 找静音段起点（连续安静>200ms 的起始）
+    const quietWin=Math.floor(sr*0.2);
+    silentEdges=[];
+    let inQuiet=false, qStart=0;
+    const quiet=[];
+    for(let i=0;i<rms.length;i++){ quiet.push(rms[i]<thr); }
+    for(let i=0;i<quiet.length;i++){
+      if(quiet[i]&&!inQuiet){ inQuiet=true; qStart=i; }
+      if(!quiet[i]&&inQuiet){
+        if((i-qStart)*win/1000>=0.2) silentEdges.push(qStart*win/1000);
+        inQuiet=false;
+      }
+    }
+    ctx.close&&ctx.close();
+  }catch(e){ silentEdges=[]; }
+}
+function adhere(t){
+  if(!silentEdges.length) return t;
+  let best=t,bd=Infinity;
+  for(const s of silentEdges){ const d=Math.abs(s-t); if(d<bd&&d<0.4){ bd=d; best=s; } }
+  return best;
+}
+function fmtTime(t){ if(t==null||t<0) return '—'; const m=Math.floor(t/60); const s=Math.round(t%60); return m+':'+String(s).padStart(2,'0'); }
+
+$('#ed-play').onclick=()=>{ const a=getAudioEl(); if(!a.src){ toast('未导入音频'); return; } if(a.paused)a.play(); else a.pause(); };
+$('#ed-mark').onclick=()=>markCurrent(adhere);
+$('#ed-undo').onclick=()=>{ if(alignIdx>0){ alignIdx--; alignStarts[alignIdx]=-1; renderAlignList(); } };
+$('#ed-autofill-help').onclick=()=>{ // 自动按已有起点均分剩余（粗分，之后可手动微调）
+  // 让用户先点 play 感知节奏；这里给简单均分
+  const a=getAudioEl(); if(!a.src||!a.duration){ toast('需要音频才能自动分'); return; }
+  const total=a.duration||0;
+  const need=alignSentences.filter((_,i)=>alignStarts[i]<0).length;
+  if(!need){ toast('都已标完'); return; }
+  const startT=(()=>{ let last=0; for(let i=0;i<alignStarts.length;i++){ if(alignStarts[i]>=0) last=alignStarts[i]; else break; } return last; })();
+  const remain=total-startT; if(remain<=0){ toast('没有剩余时长'); return; }
+  const step=remain/need;
+  let t=startT; 
+  for(let i=0;i<alignStarts.length;i++){ if(alignStarts[i]<0){ t+=step; alignStarts[i]=Math.min(total,Math.round(t*1000)/1000); t=alignStarts[i]; } }
+  renderAlignList();
+};
+$('#ed-done').onclick=async()=>{
+  const mats=await allMaterials(); const m=mats.find(x=>x.id===currentMatId); if(!m) return;
+  m.starts=alignStarts.slice(); m.sentences=alignSentences.slice();
+  await putMaterial(m);
+  // 停止音频
+  clearAudioSrc();
+  toast('对齐已保存，进入精听');
+  openMaterial(currentMatId);
+};
+$('#ed-cancel-btn').onclick=()=>{ clearAudioSrc(); showView('library'); refreshLibrary(); };
+
+// ---------- 播放器 ----------
+let P={ idx:0, rate:1, tts:'en-GB', mode:'listen', loop:false, mat:null, recUrl:null };
+let hardSet=new Set();
+
+function setupAudioUI(){
+  const a=getAudioEl();
+  a.ontimeupdate=()=>{ if(currentView==='player'){ updateSentHighlightByTime(a.currentTime); } };
+}
+async function renderPlayer(m,skipBind){
+  P.mat=m; P.idx=0; P.loop=false; P.recUrl=null;
+  hardSet=new Set(m.hard||[]);
+  $('#pl-title').textContent=m.name;
+  const hasAudio=!!m.audioState;
+  $('#pl-meta').textContent=(m.sentences?m.sentences.length:0)+' 句 · '+(hasAudio?'已配音频':'⚠ 无音频');
+  // 载入音频
+  if(hasAudio){
+    const rec=await getAudioBlob(m.id);
+    if(rec&&rec.blob){
+      stopAllAudio();
+      if(P._url) URL.revokeObjectURL(P._url);
+      P._url=URL.createObjectURL(rec.blob);
+      const a=getAudioEl(); a.src=P._url;
+      a.onloadedmetadata=()=>{ a.playbackRate=P.rate; };
+      a.onended=advanceAfterEnd;
+      // 预计算静音点（供对齐用；播放器里不需要）
+      if(currentView==='editor') precomputeSilence(rec.blob);
+    }
+  }
+  renderPlayList();
+  setupAudioUI();
+}
+function stopAllAudio(){ const a=getAudioEl(); a.pause(); }
+function renderPlayList(){
+  const list=$('#pl-list'); list.innerHTML='';
+  const sents=P.mat.sentences||[];
+  if(!sents.length){ list.innerHTML='<div class="empty">无句子</div>'; return; }
+  sents.forEach((s,i)=>{
+    const div=document.createElement('div'); div.className='sent'+(i===P.idx?' active':'');
+    const hasStart=((P.mat.starts||[])[i]>=0);
+    const hard=hardSet.has(i)?'🔖 ':'';
+    div.innerHTML=
+      '<div class="s-hd"><span class="s-idx">第 '+(i+1)+' 句</span>'+
+        '<span class="s-btns">'+
+          '<button class="btn ghost sm" data-i="'+i+'" data-a="play">▶</button>'+
+          '<button class="btn ghost sm" data-i="'+i+'" data-a="read">🔊TTS</button>'+
+          (P.mode==='wtags'?'<button class="btn ghost sm" data-i="'+i+'" data-a="word">词</button>':'')+
+        '</span></div>'+
+      '<div class="s-en'+(P.mode==='dictate'?' hidden':'')+'">'+hard+esc(s)+'</div>'+
+      '<div class="s-actions">'+
+        (P.mode==='dictate'?'<div class="mirror show"><input type="text" class="d-input" data-i="'+i+'" placeholder="听写后Ctrl/回车对照"><button class="btn sm ghost" data-i="'+i+'" data-a="check">对照</button></div>':'')+
+        '<button class="btn sm ghost" data-i="'+i+'" data-a="hard">'+(hardSet.has(i)?'✓已收藏':'🔖难句')+'</button>'+
+        (hasStart?'':'<span class="hint">无时间，用TTS可听</span>')+
+      '</div>';
+    div.onclick=(e)=>{ if(e.target.dataset.a)return; jumpTo(i); };
+    div.querySelectorAll('button[data-a]').forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); const act=b.dataset.a; const ii=+b.dataset.i; act==='play'&&playSentence(ii); act==='read'&&ttsSentence(ii); act==='hard'&&toggleHard(ii); act==='check'&&checkDictation(ii,b); act==='word'&&showWords(ii); });
+    const dInput = div.querySelector('.d-input');
+    if (dInput) dInput.onkeydown=(e)=>{ const ii=+e.target.dataset.i; if(e.key==='Enter'){ e.preventDefault(); checkDictationForEnter(ii,e.target); } };
+    list.appendChild(div);
+  });
+  $('#pl-meta').textContent=(P.mat.sentences?P.mat.sentences.length:0)+' 句 · '+(P.mat.audioState?'已配音频':'⚠ 无音频');
+  if(P.mat.audioState){ const n=(P.mat.starts||[]).filter(t=>t>=0).length; $('#pl-meta').textContent+=' · 已对齐 '+n+' 句'; }
+  updateTransportState();
+}
+function updateTransportState(){ $('#pl-state').textContent='第 '+(P.idx+1)+'/'+(P.mat.sentences?P.mat.sentences.length:0)+' 句 · '+P.tts+' '+(P.mode==='dictate'?'听写':P.mode==='wtags'?'听词':'精听'); }
+
+function jumpTo(i){ P.idx=i; renderPlayList(); }
+function currentStart(){ return P.mat.starts?P.mat.starts[P.idx]:-1; }
+function playSentence(i){
+  const a=getAudioEl();
+  if(!a.src){ toast('此素材还没音频，只能听 TTS'); return; }
+  const st=P.mat.starts?P.mat.starts[i]:-1;
+  if(st<0){ toast('这句还没对齐时间'); return; }
+  P.idx=i; renderPlayList();
+  a.playbackRate=P.rate;
+  a.currentTime=st;
+  a.play();
+  // 循环
+  a._loopUntil=null;
+  clearTimeout(a._endTimer);
+}
+function advanceAfterEnd(){
+  if(P.loop&&currentStart()>=0){ const a=getAudioEl(); a.currentTime=currentStart(); a.play(); return; }
+  if(P.idx+1<(P.mat.sentences||[]).length){ P.idx++; renderPlayList(); }
+}
+// 播放时高亮
+function updateSentHighlightByTime(t){
+  const sts=P.mat.starts||[]; let cur=-1;
+  for(let i=0;i<sts.length;i++){ const s0=sts[i]; if(s0>=0 && t>=s0-0.1){ cur=i; if((i+1)<sts.length && sts[i+1]>=0 && t>=sts[i+1]) { /* 卡在下一句前 */ } else break; } }
+  if(cur>=0&&cur!==P.idx){ P.idx=cur; renderPlayList(); }
+}
+
+// TTS
+function getVoiceFor(lang){
+  const vs=speechSynthesis.getVoices();
+  return vs.find(v=>v.lang===lang) || vs.find(v=>v.lang&&v.lang.startsWith('en')) || null;
+}
+function speak(text,rateOverride){
+  speechSynthesis.cancel();
+  if(!text) return;
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=P.tts; u.rate=rateOverride||P.rate;
+  const v=getVoiceFor(P.tts); if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+function ttsSentence(i){ const s=P.mat.sentences[i]; if(s)speak(s); }
+function ttsCurrent(){ const i=P.idx; const s=P.mat.sentences[i]; if(s)speak(s); }
+
+// 难句
+function toggleHard(i){ if(hardSet.has(i))hardSet.delete(i); else hardSet.add(i); P.mat.hard=Array.from(hardSet); putMaterial(P.mat); renderPlayList(); }
+
+// 听写对照：简单比较
+function normalize(a){ return (a||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim(); }
+function checkDictationForEnter(i,el){ checkDictationByValue(i,el.value,el); }
+function checkDictation(i,btn){
+  const box=btn.closest('.s-actions').querySelector('.d-input'); if(!box) return;
+  checkDictationByValue(i,box.value,box);
+}
+function checkDictationByValue(i,val,el){
+  const target=normalize((P.mat.sentences[i]||''));
+  const mine=normalize(val);
+  if(mine===target){ toast('✅ 完全正确！'); return el; }
+  // 简易 diff 高亮
+  const tw=target.split(' '); const mw=mine.split(' ');
+  let i2=0; let msg='❌ 有出入：';
+  const missing=[],extra=[];
+  tw.forEach((w,k)=>{ if(!mw.includes(w)) missing.push(w); });
+  mw.forEach((w,k)=>{ if(!tw.includes(w)) extra.push(w); });
+  if(missing.length) msg+=('少了['+missing.join(' ')+'] ');
+  if(extra.length) msg+=('多了['+extra.join(' ')+'] ');
+  toast(msg);
+  return el;
+}
+
+// 单词语音/查义（听单词模式）
+let wIndex=0;
+function showWords(i){ renderWords(i); }
+function renderWords(i){ P.wi=0; const s=(P.mat.sentences[i]||''); const words=s.split(/[^A-Za-z']+/).filter(Boolean); P._words=words; speakTextWords(words); }
+
+// 在线查词
+async function lookupWord(word){
+  const pop=$('#popup');
+  $('#pop-word').textContent=word; $('#pop-phon').textContent=''; $('#pop-def').textContent='查询中…';
+  pop.style.display='block';
+  try{
+    const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(word)+'&langpair=en|zh-CN');
+    const d=await r.json();
+    const t=d&&d.responseData&&d.responseData.translatedText;
+    $('#pop-def').textContent=t||'(未查到释义)';
+  }catch(e){ $('#pop-def').textContent='在线查询失败'; }
+}
+$('#pop-close').onclick=()=>{ $('#popup').style.display='none'; };
+
+// 听单词：整句逐词
+function speakTextWords(words){
+  if(!words||!words.length) return;
+  speak(words.join(' . '), 0.6); // 慢速逐词
+}
+
+// 导出
+function exportSelection(which){
+  const sents=P.mat.sentences||[];
+  if(which==='hard'){ const idx=Array.from(hardSet); const txt=idx.map(i=>sents[i]).join('\n'); downloadText('难句_'+P.mat.name+'.txt',txt); toast('已导出难句'); }
+  else { downloadText(P.mat.name+'.txt', sents.join('\n')); toast('已导出全文'); }
+}
+function downloadText(name,content){ const a=document.createElement('a'); const b=new Blob([content],{type:'text/plain'}); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
+
+// 绑定播放器控制
+$('#pl-prev').onclick=()=>{ if(P.idx>0)jumpTo(P.idx-1); };
+$('#pl-next').onclick=()=>{ if(P.idx+1<(P.mat.sentences||[]).length)jumpTo(P.idx+1); };
+$('#pl-play').onclick=()=>{ playSentence(P.idx); };
+$('#pl-loop').onclick=()=>{ P.loop=!P.loop; $('#pl-loop').style.outline=P.loop?'2px solid var(--accent)':'none'; toast(P.loop?'已开启单句循环':'已关闭循环'); };
+$('#pl-read-sent').onclick=()=>ttsCurrent();
+$('#pl-read-all').onclick=()=>{ const all=(P.mat.sentences||[]).join(' '); speak(all); };
+$('#pl-rate').onchange=(e)=>{ P.rate=parseFloat(e.target.value); getAudioEl().playbackRate=P.rate; };
+// 录制
+let mediaRec=null,recChunks=[];
+$('#pl-rec').onclick=async()=>{
+  if(mediaRec&&mediaRec.state==='recording'){ mediaRec.stop(); $('#pl-rec').textContent='● 开始录音跟读'; return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec=new MediaRecorder(stream); recChunks=[];
+    mediaRec.ondataavailable=e=>{ if(e.data.size)recChunks.push(e.data); };
+    mediaRec.onstop=()=>{ if(P._recUrl)URL.revokeObjectURL(P._recUrl); P._recUrl=URL.createObjectURL(new Blob(recChunks,{type:'audio/mp4'})); $('#pl-mirror').classList.add('show'); toast('已录音，可点击播放'); stream.getTracks().forEach(t=>t.stop()); };
+    mediaRec.start(); $('#pl-rec').textContent='⏹ 停止录音';
+  }catch(e){ toast('录音失败：'+e.message); }
+};
+$('#pl-playback').onclick=()=>{ if(P._recUrl){ const a=new Audio(P._recUrl); a.play(); } else toast('还没有录音'); };
+
+$('#pl-realign').onclick=()=>{ clearAudioSrc(); openAlignment(currentMatId); };
+$('#pl-export-hard').onclick=()=>exportSelection('hard');
+$('#pl-export-all').onclick=()=>exportSelection('all');
+
+// 模式
+$('#mode-seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  $('#mode-seg').querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  P.mode=b.dataset.mode; if(currentView==='player'&&P.mat)renderPlayList();
+});
+$('#tts-seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  $('#tts-seg').querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  P.tts=b.dataset.tts; toast('音音：'+b.textContent);
+});
+
+// ---------- 路由按钮 ----------
+$('#btnBack').onclick=()=>{ clearAudioSrc(); showView('library'); refreshLibrary(); };
+
+// ---------- 导入 ----------
+async function handleFiles(files){
+  let named=null; let audioFile=null; let subFile=null;
+  const audioExt=/\.(mp3|m4a|wav|aac|ogg|flac)$/i; const textExt=/\.(txt|md|srt|vtt|docx|pdf)$/i;
+  for(const f of files){
+    if(audioExt.test(f.name)) audioFile=f;
+    else if(textExt.test(f.name)) subFile=f;
+  }
+  if(!audioFile && !subFile){ toast('未识别到音频或文本'); return; }
+  // 名字
+  let baseName = audioFile?stripExt(audioFile.name):stripExt(subFile.name);
+  // 建素材（如有文本）
+  let mat=null;
+  const mats=await allMaterials();
+  // 优先：如果有同名已有素材，则补音频/文本
+  let existing=mats.find(m=>m.name===baseName);
+  if(!existing){ existing=mats.find(m=>m.name && m.name.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g,'')===baseName.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g,'')); }
+  if(existing) mat=existing;
+  else{
+    const id='m'+Date.now();
+    mat={ id, name:baseName, sentences:[], starts:[], hard:[], createdAt:Date.now(), audioState:null };
+    await putMaterial(mat);
+  }
+  if(audioFile){
+    const blob=audioFile;
+    await saveAudioBlob(mat.id,blob);
+    mat.audioState={size:blob.size,type:blob.type||audioFile.name.split('.').pop()};
+    toast('已导入音频：'+audioFile.name);
+  }
+  if(subFile){
+    if(/\.(docx|pdf)$/i.test(subFile.name)){
+      try{
+        const extracted=await parseDocOrPdf(subFile);
+        if(!extracted||!extracted.trim()){ toast('未能从 '+subFile.name+' 提取文字（可能是扫描版PDF）'); }
+        else{
+          const sentences=splitSentences(extracted);
+          mat.sentences=sentences; mat.starts=new Array(sentences.length).fill(-1);
+          toast('已从 '+subFile.name+' 提取 '+sentences.length+' 句');
+        }
+      }catch(err){ toast('解析 '+subFile.name+' 失败：'+err.message); }
+    } else if(/\.(srt|vtt)$/i.test(subFile.name)){
+      const txt=await readFile(subFile);
+      const sb=parseSub(txt);
+      if(sb&&sb.length){ mat.sentences=sb.map(x=>x.text); mat.starts=sb.map(x=>x.start); mat.audioState=mat.audioState||{state:'sub'}; toast('已导入字幕 '+sb.length+' 句'); }
+      else toast('字幕解析失败');
+    } else {
+      const txt=await readFile(subFile);
+      const sentences=splitSentences(txt);
+      mat.sentences=sentences; mat.starts=new Array(sentences.length).fill(-1);
+      toast('已从文本生成 '+sentences.length+' 句');
+    }
+  }
+  await putMaterial(mat);
+  refreshLibrary();
+  // 判断进度：有音频但句子未对齐 → 进入对齐；无音频 → 回到库提示补
+  const needAlign=(mat.sentences&&mat.sentences.length)&&(mat.starts||[]).filter(t=>t>=0).length===0;
+  if(audioFile&&needAlign){ openAlignment(mat.id); }
+  else openMaterial(mat.id);
+}
+function stripExt(n){ return (n||'').replace(/\.[^.]+$/,''); }
+function readFile(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsText(f); }); }
+// srt/vtt 解析
+function parseSub(txt){
+  const blocks=[];
+  const re=/(?:(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3}))\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})/g;
+  let m; const cues=[];
+  while((m=re.exec(txt))){ cues.push({start:toSec(m[1],m[2],m[3],m[4]),end:toSec(m[5],m[6],m[7],m[8]),idx:null}); }
+  // 取文本：按 cue 顺序截取
+  const lines=txt.split(/\r?\n/);
+  let ci=-1; const texts=[];
+  for(let i=0;i<lines.length;i++){
+    const li=lines[i].trim();
+    if(/^\d+$/.test(li)){ ci++; if(cues[ci])cues[ci].idx=ci; continue; }
+    if(/-->/.test(li)) continue;
+    if(ci>=0&&cues[ci]&&li&&!/^\[|^\{/.test(li)){ if(!texts[ci])texts[ci]=''; texts[ci]+=li+' '; }
+  }
+  return cues.map((c,k)=>({start:c.start,text:(texts[k]||'').trim()})).filter(o=>o.text);
+}
+function toSec(h,m,s,ms){ return (+h)*3600+(+m)*60+(+s)+((+ms)/1000); }
+
+// 文件名解析 docx/pdf 委托给库
+async function parseDocOrPdf(file){
+  if(/\.docx$/i.test(file.name)){
+    const arr=await file.arrayBuffer();
+    return new Promise((res,rej)=>{ mammoth.extractRawText({arrayBuffer:arr}).then(r=>res(r.value)).catch(rej); });
+  }
+  if(/\.pdf$/i.test(file.name)){
+    pdfjsLib.GlobalWorkerOptions.workerSrc='./lib/pdfjs/pdf.worker.min.js';
+    const buf=await file.arrayBuffer();
+    const doc=await pdfjsLib.getDocument({data:buf}).promise;
+    let out='';
+    for(let p=1;p<=doc.numPages;p++){ const pg=await doc.getPage(p); const c=await pg.getTextContent(); out+=c.items.map(it=>it.str).join(' ')+'\n'; }
+    return out;
+  }
+  return null;
+}
+
+// 拖放
+const dz=$('#dropzone');
+['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); if(ev==='dragleave')dz.classList.remove('drag'); else if(ev==='drop'){ dz.classList.remove('drag'); const fs=e.dataTransfer.files; if(fs.length)handleFiles(fs); } }));
+dz.onclick=()=>$('#multi-files').click();
+$('#multi-files').onchange=e=>{ if(e.target.files.length)handleFiles(e.target.files); e.target.value=''; };
+
+// 导入 srt 到当前素材
+$('#lib-import-srt-hint').onclick=()=>{ const inp=document.createElement('input'); inp.type='file'; inp.accept='.srt,.vtt,text/*'; inp.onchange=async(e)=>{ const f=e.target.files[0]; if(!f)return; const txt=await readFile(f); const sb=parseSub(txt); if(!sb||!sb.length){ toast('解析失败'); return; } // 需要目标素材
+    const mats=await allMaterials(); const name=prompt('导入到哪个素材？（输入素材名）'); if(!name)return;
+    const m=mats.find(x=>x.name===name); if(!m){ toast('未找到素材：'+name); return; }
+    m.sentences=sb.map(x=>x.text); m.starts=sb.map(x=>x.start); await putMaterial(m); toast('已导入 '+m.sentences.length+' 句'); refreshLibrary();
+  }; inp.click(); };
+
+// 启动
+(async function init(){
+  try{ await openDB(); }catch(e){ console.warn('IDB init',e); }
+  setupAudioUI();
+  // 加载语音列表
+  if('speechSynthesis' in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=()=>{}; }
+  refreshLibrary();
+  // 注册 SW
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
