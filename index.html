@@ -109,11 +109,15 @@
       <h2>我的素材</h2>
       <div class="dropzone" id="dropzone">
         <div class="big">＋</div>
-        <div><strong>点击或拖入文件</strong>（支持音频 + 文本）</div>
-        <div class="hint">音频: mp3/m4a/wav/aac/ogg/flac　文本: txt/md/srt/vtt/docx/pdf</div>
-        <div class="hint">当然也可以：先把音频拖进来单独导入，之后再补文本</div>
+        <div><strong>点击或拖入文件</strong>（支持音频 + 文本 + 识别结果 JSON）</div>
+        <div class="hint">音频: mp3/m4a/wav/aac/ogg/flac　文本: txt/md/srt/vtt/docx/pdf　识别: json</div>
+        <div class="hint">💡 想自动识别音频成文本？点下方「🎧 去识别」——电脑端自动拆句，导出 JSON 后连同原音频一起拖进来</div>
       </div>
       <input type="file" id="multi-files" multiple>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn secondary sm" id="go-recognizer">🎧 去识别音频（电脑端）</button>
+        <span class="hint" style="align-self:center">在新标签打开 recognizer.html</span>
+      </div>
       <div style="margin-top:10px" class="hint" id="dropHint"></div>
     </div>
     <div class="card">
@@ -668,15 +672,16 @@ $('#btnBack').onclick=()=>{ clearAudioSrc(); showView('library'); refreshLibrary
 
 // ---------- 导入 ----------
 async function handleFiles(files){
-  let named=null; let audioFile=null; let subFile=null;
-  const audioExt=/\.(mp3|m4a|wav|aac|ogg|flac)$/i; const textExt=/\.(txt|md|srt|vtt|docx|pdf)$/i;
+  let named=null; let audioFile=null; let subFile=null; let asrJson=null;
+  const audioExt=/\.(mp3|m4a|wav|aac|ogg|flac)$/i; const textExt=/\.(txt|md|srt|vtt|docx|pdf|json)$/i;
   for(const f of files){
     if(audioExt.test(f.name)) audioFile=f;
+    else if(/\.json$/i.test(f.name)) asrJson=f;
     else if(textExt.test(f.name)) subFile=f;
   }
-  if(!audioFile && !subFile){ toast('未识别到音频或文本'); return; }
+  if(!audioFile && !subFile && !asrJson){ toast('未识别到音频或文本/JSON'); return; }
   // 名字
-  let baseName = audioFile?stripExt(audioFile.name):stripExt(subFile.name);
+  let baseName = audioFile?stripExt(audioFile.name):(asrJson?stripExt(asrJson.name):stripExt(subFile.name));
   // 建素材（如有文本）
   let mat=null;
   const mats=await allMaterials();
@@ -694,6 +699,22 @@ async function handleFiles(files){
     await saveAudioBlob(mat.id,blob);
     mat.audioState={size:blob.size,type:blob.type||audioFile.name.split('.').pop()};
     toast('已导入音频：'+audioFile.name);
+  }
+  // 识别结果 JSON（会覆盖句子 + 时间戳）
+  if(asrJson){
+    try{
+      const txt=await readFile(asrJson);
+      const obj=JSON.parse(txt);
+      if(Array.isArray(obj.sentences)&&Array.isArray(obj.starts)){
+        mat.sentences=obj.sentences.slice();
+        mat.starts=obj.starts.slice();
+        if(obj.name) mat.name=obj.name;
+        mat.audioMatch=obj.audioFile||null;
+        toast('已导入识别结果 '+mat.sentences.length+' 句');
+      } else {
+        toast('JSON 格式不对：需要 sentences + starts 字段');
+      }
+    }catch(e){ toast('解析识别 JSON 失败：'+e.message); }
   }
   if(subFile){
     if(/\.(docx|pdf)$/i.test(subFile.name)){
@@ -776,6 +797,9 @@ $('#lib-import-srt-hint').onclick=()=>{ const inp=document.createElement('input'
     const m=mats.find(x=>x.name===name); if(!m){ toast('未找到素材：'+name); return; }
     m.sentences=sb.map(x=>x.text); m.starts=sb.map(x=>x.start); await putMaterial(m); toast('已导入 '+m.sentences.length+' 句'); refreshLibrary();
   }; inp.click(); };
+
+// 跳转到识别工具
+$('#go-recognizer')&&($('#go-recognizer').onclick=()=>{ window.open('./recognizer.html','_blank'); });
 
 // 启动
 (async function init(){

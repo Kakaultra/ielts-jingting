@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>音频自动识别 · 雅思精听工具</title>
+<style>
+  :root{--bg:#f7f4ee;--card:#fff;--ink:#2b2b2b;--muted:#8a8579;--acc:#c0392b;--acc2:#2980b9;--line:#e5e0d5;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:820px;margin:0 auto;padding:24px 18px 60px}
+  header{text-align:center;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .card h2{font-size:1.05rem;margin:0 0 12px}
+  label{display:block;font-size:.9rem;margin:10px 0 4px;color:#555}
+  input[type=text],input[type=password],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:6px;font-size:.95rem;background:#fff}
+  .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  button{font-family:inherit;font-size:.95rem;cursor:pointer;border:none;padding:9px 18px;border-radius:6px}
+  .btn-primary{background:var(--acc);color:#fff}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed}
+  .btn-sec{background:var(--acc2);color:#fff}
+  .btn-ghost{background:#eee;color:#444}
+  .drop{border:2px dashed #ccc;border-radius:10px;padding:28px;text-align:center;color:var(--muted);cursor:pointer;transition:.2s}
+  .drop.drag{background:#fff7e8;border-color:var(--acc2)}
+  .drop b{color:var(--acc2)}
+  #status{margin-top:10px;font-size:.9rem;white-space:pre-wrap}
+  .err{color:#c0392b}
+  .ok{color:#1e7d32}
+  .seg-list{margin-top:10px}
+  .seg{display:flex;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;align-items:flex-start;background:#fcfbf7}
+  .seg .t{flex:0 0 82px;font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:var(--acc2);padding-top:2px}
+  .seg textarea{flex:1;border:1px solid #eee;border-radius:4px;padding:6px 8px;font-size:.92rem;min-height:2.5em;resize:vertical;font-family:inherit}
+  .seg .del{flex:0 0 auto;background:#f5e7e4;color:#c0392b;padding:2px 9px;border-radius:4px;font-size:.8rem}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .hint{color:var(--muted);font-size:.82rem;margin-top:8px}
+  code{background:#f2ede2;padding:1px 5px;border-radius:4px;font-size:.85em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎧 音频自动识别</h1>
+    <div class="sub">识别音频 → 自动拆分句子 + 生成文本 → 导出给精听工具</div>
+  </header>
+
+  <div class="card">
+    <h2>① 配置（只在电脑上本地保存）</h2>
+    <div class="row">
+      <div>
+        <label>硅基流动 API Key（sk-...）</label>
+        <input type="password" id="apiKey" placeholder="在 siliconflow.cn 免费获取">
+      </div>
+      <div style="flex:0 0 260px">
+        <label>模型</label>
+        <select id="model">
+          <option value="FunAudioLLM/SenseVoiceSmall">SenseVoice（免费不限时，速度快）</option>
+          <option value="whisper-large-v3" selected>Whisper Large v3（免费 1000 分钟/月，更准）</option>
+          <option value="whisper-distil-large-v3">Distil Whisper（快，较准）</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint">Key 仅存你本机浏览器 localStorage，不会上传。没有 key 就去 <code>siliconflow.cn</code> 注册（手机号即可），免费。</div>
+  </div>
+
+  <div class="card">
+    <h2>② 拖入音频</h2>
+    <div class="drop" id="drop">把音频拖到这里，或<b>点击选择</b><br><span style="font-size:.8rem">支持 mp3 / m4a / wav / aac / ogg / flac，建议英文语音、≤ 2 小时</span></div>
+    <div id="fileinfo" class="hint"></div>
+    <div style="margin-top:12px;text-align:center">
+      <button class="btn-primary" id="btnGo" disabled>▶ 开始识别</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none">
+    <h2>③ 识别结果（可编辑，改完再导出）</h2>
+    <div class="toolbar">
+      <button class="btn-sec" id="btnAdd">+ 加一句</button>
+      <button class="btn-sec" id="btnMerge">合并相邻短句</button>
+      <button class="btn-ghost" id="btnPlay">▶ 试听当前句</button>
+      <button class="btn-primary" id="btnExport">💾 导出给你用的 JSON</button>
+    </div>
+    <div class="seg-list" id="segList"></div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const KEY='asr_api_key';
+let AUDIO_BLOB=null, AUDIO_NAME='', SEGS=[]; // {start,end,text}
+let AUDIO=new Audio();
+
+// key 本地记忆
+$('#apiKey').value=localStorage.getItem(KEY)||'';
+$('#apiKey').addEventListener('input',()=>localStorage.setItem(KEY,$('#apiKey').value.trim()));
+
+// 拖放 / 选择
+const drop=$('#drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();if(ev==='dragleave')drop.classList.remove('drag');else{drop.classList.remove('drag');if(e.dataTransfer.files.length)pick(e.dataTransfer.files[0]);}}));
+drop.onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac';i.onchange=()=>{if(i.files.length)pick(i.files[0]);};i.click();};
+
+function pick(f){
+  AUDIO_BLOB=f; AUDIO_NAME=f.name; SEGS=[];
+  $('#fileinfo').textContent='已选择：'+f.name+'（'+fmtSize(f.size)+'）';
+  $('#btnGo').disabled=false;
+  const url=URL.createObjectURL(f); AUDIO.src=url;
+  $('#status').textContent=''; $('#resultCard').style.display='none';
+}
+function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(0)+' KB';}
+
+// 识别
+$('#btnGo').onclick=async()=>{
+  const key=$('#apiKey').value.trim();
+  if(!key){alert('请先填 API Key');return;}
+  if(!AUDIO_BLOB){alert('请先选择音频');return;}
+  const btn=$('#btnGo'); btn.disabled=true; btn.textContent='识别中…（大音频要几分钟，请勿关闭）';
+  const st=$('#status'); st.textContent='正在上传并识别…'; st.className='';
+  try{
+    const fd=new FormData();
+    fd.append('file',AUDIO_BLOB,AUDIO_NAME);
+    fd.append('model',$('#model').value);
+    fd.append('api_key',key);
+    fd.append('response_format','verbose_json');
+    const res=await fetch('/api/transcribe',{method:'POST',body:fd});
+    const text=await res.text();
+    let data=null; try{data=JSON.parse(text);}catch(e){data=null;}
+    if(!res.ok||!data){
+      st.textContent='识别失败（'+res.status+'）：'+ (data&&data.error?data.error:text.slice(0,300));
+      st.className='err';
+    }else{
+      SEGS=extractSegments(data);
+      if(!SEGS.length){ st.textContent='识别完成但没有切出句子（返回：'+text.slice(0,200)+'）'; st.className='err'; }
+      else{ st.textContent='✅ 识别完成，共 '+SEGS.length+' 句。请校对下方的文本（时间戳默认按识别结果）。'; st.className='ok'; renderSegs(); $('#resultCard').style.display='block'; $('#resultCard').scrollIntoView({behavior:'smooth'}); }
+    }
+  }catch(e){
+    st.textContent='请求失败：'+e.message+'。请确认：① 已用 node server.js 启动本页 ② 电脑能连 siliconflow.cn'; st.className='err';
+  }finally{
+    btn.disabled=false; btn.textContent='▶ 开始识别';
+  }
+};
+
+// 从不同返回结构抽取句子
+function extractSegments(data){
+  const out=[];
+  const push=(s,e,t)=>{if(t&&t.trim())out.push({start:Math.max(0,+s||0),end:Math.max(0,+e||0),text:t.trim()});};
+  if(data.segments&&data.segments.length){ // whisper verbose_json
+    data.segments.forEach(x=>push(x.start,x.end,x.text));
+  }else if(data.text){ // 简单 text 返回（SenseVoice 非 verbose 时只有全文）
+    out.push({start:0,end:AUDIO.duration||0,text:data.text});
+  }
+  return out;
+}
+
+function renderSegs(){
+  const list=$('#segList'); list.innerHTML='';
+  SEGS.forEach((s,i)=>{
+    const d=document.createElement('div'); d.className='seg';
+    d.innerHTML='<div class="t">'+fmtTime(s.start)+'</div><textarea>'+escapeHtml(s.text)+'</textarea><button class="del" title="删除该句">✕</button>';
+    d.querySelector('textarea').onchange=e=>{SEGS[i].text=e.target.value.trim();};
+    d.querySelector('.del').onclick=()=>{SEGS.splice(i,1);renderSegs();};
+    list.appendChild(d);
+  });
+}
+function fmtTime(sec){const m=Math.floor(sec/60),s=Math.floor(sec%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function escapeHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+$('#btnAdd').onclick=()=>{SEGS.push({start:SEGS.length?SEGS[SEGS.length-1].end:0,end:SEGS.length?SEGS[SEGS.length-1].end:0,text:''});renderSegs();};
+$('#btnMerge').onclick=()=>{
+  const merged=[];
+  SEGS.forEach(s=>{
+    const last=merged[merged.length-1];
+    if(last&&(s.text||'').trim().length<25&&!/([.!?]$)/.test(last.text.trim())){last.text=(last.text+' '+s.text).trim();last.end=s.end;}
+    else merged.push({...s});
+  });
+  SEGS=merged; renderSegs(); $('#status').textContent='已合并相邻短句，共 '+SEGS.length+' 句。';
+};
+$('#btnPlay').onclick=()=>{
+  if(!AUDIO||!AUDIO.src){alert('请先选音频');return;}
+  if(!SEGS.length){alert('还没有句子');return;}
+  // 播放当前上下文的第一句（或从 audio.currentTime 找）
+  const cur=AUDIO.currentTime; let seg=SEGS[0], best=1e9;
+  SEGS.forEach(s=>{ const d=Math.abs(s.start-cur); if(d<best){best=d;seg=s;} });
+  AUDIO.currentTime=seg.start; AUDIO.play(); setTimeout(()=>AUDIO.pause(),Math.max(1500,(seg.end-seg.start)*1000));
+};
+$('#btnExport').onclick=async()=>{
+  if(!SEGS.length){alert('没有可导出的句子');return;}
+  const name=(AUDIO_NAME||'素材').replace(/\.[^.]+$/,'');
+  const data={name,type:'asr',sentences:SEGS.map(s=>s.text),starts:SEGS.map(s=>s.start),ends:SEGS.map(s=>s.end),audioFile:AUDIO_NAME,createdAt:Date.now()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name+'.json'; a.click();
+  $('#status').textContent='已导出 '+name+'.json（'+SEGS.length+' 句）。到精听页把「这个 json + 原音频」一起拖入即可。'; $('#status').className='ok';
+};
+</script>
+</body>
+</html>
